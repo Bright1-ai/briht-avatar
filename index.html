@@ -1,0 +1,1127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>BRIHT Avatar</title>
+<style>
+  [hidden]{display:none !important;}
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root{
+    --bg:#000; --panel:#0a0a0a; --panel2:#111; --line:#232323; --line2:#333;
+    --ink:#f4f4f4; --dim:#9a9a9a; --faint:#5c5c5c; --accent:#fff; --green:#2bff6a;
+    --bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  html,body{margin:0;background:var(--bg);color:var(--ink);}
+  body{
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    padding-bottom: calc(20px + var(--bottom));
+  }
+  button,input,select{font:inherit;}
+  button{min-height:44px;cursor:pointer;}
+  :focus-visible{outline:2px solid var(--green);outline-offset:2px;}
+
+  .layout{display:block;max-width:1080px;margin:0 auto;}
+
+  /* ---------- stage ---------- */
+  .stage-wrap{background:#fff;}
+  .stage{
+    position:relative;width:100%;height:min(66dvh,720px);min-height:440px;
+    overflow:hidden;background:#fff;color:#000;touch-action:manipulation;user-select:none;
+    transition:background .3s;
+  }
+  @media(min-width:900px){.stage{height:min(74dvh,760px);min-height:540px;}}
+  .stage.bg-black{background:#000;color:#fff;}
+  .stage.bg-checker{background:repeating-conic-gradient(#2a2a2a 0% 25%, #161616 0% 50%) 0 0/28px 28px;color:#fff;}
+  .stage.bg-green{background:#00b140;color:#000;}
+  #avatar{position:absolute;inset:0;width:100%;height:100%;display:block;}
+  /* ---------- talk panel: separate space below the avatar ---------- */
+  .talk-panel{background:var(--panel);border-top:1px solid var(--line);padding:18px 16px 20px;}
+  .talk-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px;}
+  .wordmark{font-size:15px;letter-spacing:.35em;font-weight:700;color:var(--ink);}
+  .wordmark small{display:block;margin-top:4px;font-size:10px;letter-spacing:.22em;color:var(--dim);font-weight:400;}
+  .live-dot{display:flex;align-items:center;gap:7px;font-size:10px;letter-spacing:.25em;color:var(--dim);padding-top:4px;white-space:nowrap;}
+  .live-dot i{width:8px;height:8px;border-radius:50%;background:#333;display:block;}
+  .live-dot.on{color:var(--ink);}
+  .live-dot.on i{background:#fff;}
+  #status{font-size:12px;letter-spacing:.03em;color:var(--dim);line-height:1.65;margin:0 0 16px;max-width:640px;}
+  #status b{color:var(--ink);font-weight:700;}
+  .talk-dock{width:min(640px,100%);}
+  .meter-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 2px 6px;color:var(--dim);}
+  #meterState{font-size:10px;font-weight:700;letter-spacing:.16em;}
+  #meterPct{font-size:13px;font-weight:700;min-width:46px;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink);}
+  .meter-track{height:10px;background:#262626;border-radius:999px;overflow:hidden;margin-bottom:12px;}
+  #meterFill{height:100%;width:0%;border-radius:999px;background:#e8e8e8;transition:width .05s linear;}
+  .talk-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .talk-main{
+    grid-column:1/-1;min-height:56px;border-radius:999px;border:2px solid #fff;
+    background:#fff;color:#000;font-size:16px;font-weight:700;letter-spacing:.1em;padding:0 18px;
+  }
+  .talk-main.live{background:transparent;color:#fff;}
+  .talk-btns .talk-sub{
+    min-height:50px;border-radius:999px;border:1.5px solid var(--line2);background:transparent;
+    color:var(--ink);font-size:13px;font-weight:700;letter-spacing:.04em;padding:0 10px;
+  }
+  .talk-sub[aria-pressed="true"]{background:#fff;border-color:#fff;color:#000;}
+  .bt-note{font-size:11px;color:var(--faint);line-height:1.65;margin:12px 0 0;max-width:640px;}
+  .bt-note b{color:var(--dim);}
+  #holdBtn{touch-action:none;user-select:none;-webkit-user-select:none;}
+  .talk-main:active,.talk-sub:active{transform:scale(.98);}
+  #camPreview{
+    width:120px;aspect-ratio:3/4;object-fit:cover;margin-top:12px;
+    border:1px solid var(--line2);border-radius:10px;transform:scaleX(-1);display:none;background:#111;
+  }
+  #camPreview.show{display:block;}
+  #exitOverlay{
+    position:absolute;right:12px;bottom:calc(12px + var(--bottom));display:none;
+    background:#000a;color:#fff;border:1px solid #444;border-radius:999px;padding:0 18px;font-size:12px;letter-spacing:.15em;
+  }
+  body.overlay{padding-bottom:0;overflow:hidden;}
+  body.overlay .controls,body.overlay .talk-panel{display:none !important;}
+  body.overlay .layout{display:block;max-width:none;}
+  body.overlay .stage{height:100dvh;min-height:100dvh;}
+  body.overlay #exitOverlay{display:block;opacity:.25;}
+  body.overlay #exitOverlay:hover,body.overlay #exitOverlay:focus-visible{opacity:1;}
+
+  /* ---------- controls ---------- */
+  .controls{padding:18px 16px 8px;background:var(--panel);}
+  .controls h1{font-size:13px;letter-spacing:.3em;margin:2px 0 6px;font-weight:700;}
+  .controls .sub{font-size:12px;color:var(--dim);line-height:1.6;margin:0 0 18px;}
+  section{border-top:1px solid var(--line);padding:16px 0 18px;}
+  section h2{font-size:10px;letter-spacing:.3em;color:var(--faint);margin:0 0 12px;font-weight:700;}
+  .seg{display:flex;flex-wrap:wrap;gap:8px;}
+  .seg button,.btn{
+    background:var(--panel2);color:var(--dim);border:1px solid var(--line2);border-radius:999px;
+    padding:0 16px;font-size:12px;letter-spacing:.06em;min-height:44px;
+  }
+  .seg button[aria-pressed="true"]{background:#fff;color:#000;border-color:#fff;font-weight:700;}
+  .seg button:active,.btn:active{transform:scale(.97);}
+  .btn{color:var(--ink);}
+  .btn.primary{background:#fff;color:#000;border-color:#fff;font-weight:700;width:100%;letter-spacing:.12em;}
+  .btn.danger{color:#ff7a7a;}
+  .row{display:flex;gap:8px;flex-wrap:wrap;}
+  .row .btn{flex:1;white-space:nowrap;}
+  .hint{font-size:11px;color:var(--faint);line-height:1.65;margin:10px 0 0;}
+  .hint b{color:var(--dim);}
+  .slider{margin:0 0 14px;}
+  .slider:last-child{margin-bottom:0;}
+  .slider label{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-bottom:2px;min-height:24px;align-items:center;}
+  .slider output{color:var(--ink);font-size:12px;}
+  input[type="range"]{width:100%;height:36px;margin:0;accent-color:#fff;cursor:pointer;background:transparent;}
+  .check{display:flex;align-items:center;gap:12px;min-height:44px;font-size:12px;color:var(--dim);cursor:pointer;}
+  .check input{width:22px;height:22px;accent-color:#fff;flex:none;margin:0;}
+  .expr{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+  .expr button{
+    background:var(--panel2);border:1px solid var(--line2);border-radius:14px;color:var(--dim);
+    padding:10px 2px 8px;font-size:11px;letter-spacing:.04em;line-height:1.5;min-height:58px;
+  }
+  .expr button .face{display:block;font-size:16px;color:var(--ink);letter-spacing:0;}
+  .expr button[aria-pressed="true"]{background:#fff;color:#000;border-color:#fff;font-weight:700;}
+  .expr button[aria-pressed="true"] .face{color:#000;}
+  .expr button kbd{display:block;font-size:9px;color:var(--faint);font-family:inherit;}
+  .expr button[aria-pressed="true"] kbd{color:#555;}
+  .mic-panel{border:1px solid var(--line2);border-radius:14px;padding:12px 14px;margin-top:12px;background:#050505;}
+  #micState{font-size:12px;line-height:1.65;color:var(--ink);}
+  #micState b{color:#fff;}
+  #micState[data-state="granted"]{color:#7dffab;}
+  #micState[data-state="waiting"]{color:#ffd97a;}
+  #micState[data-state="denied"],#micState[data-state="blocked"],#micState[data-state="nodevice"]{color:#ff9a9a;}
+  #micState[data-state="demo"]{color:#9ad1ff;}
+  #micSteps{margin:10px 0 2px;padding-left:20px;font-size:12px;color:var(--dim);line-height:1.75;}
+  #micSteps li{margin-bottom:6px;}
+  #micSteps b{color:var(--ink);}
+  details{border:1px solid var(--line);border-radius:14px;padding:4px 14px;background:#050505;}
+  summary{min-height:44px;display:flex;align-items:center;font-size:12px;letter-spacing:.08em;cursor:pointer;color:var(--ink);}
+  details ol{margin:4px 0 12px;padding-left:20px;font-size:12px;color:var(--dim);line-height:1.9;}
+  details code{color:var(--green);font-size:11px;}
+  .privacy{font-size:11px;color:var(--faint);line-height:1.7;border-top:1px solid var(--line);padding:16px 0 6px;}
+  .privacy b{color:var(--dim);}
+  #fileInput{display:none;}
+  .toast{
+    position:fixed;left:50%;bottom:calc(24px + var(--bottom));transform:translate(-50%,16px);
+    background:#fff;color:#000;font-size:12px;font-weight:700;letter-spacing:.05em;
+    padding:12px 20px;border-radius:999px;opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:90vw;text-align:center;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0);}
+  @media (prefers-reduced-motion: reduce){ *{animation:none !important;} }
+</style>
+</head>
+<body>
+<div class="layout">
+  <!-- ================= STAGE ================= -->
+  <div class="stage-wrap">
+    <div class="stage" id="stage" aria-label="BRIHT avatar preview. Move your pointer or finger over it and the avatar watches. Tap it to trigger a glitch.">
+      <canvas id="avatar"></canvas>
+      <button id="exitOverlay" type="button">EXIT ✕</button>
+    </div>
+  </div>
+
+  <!-- ================= TALK PANEL (below the avatar, never on it) ================= -->
+  <div class="talk-panel">
+    <div class="talk-head">
+      <div class="wordmark">『𝔹ℝ𝕀ℍ𝕋』<small>NO FACE. NO LOCATION. ONLY SIGNAL.</small></div>
+      <div class="live-dot" id="liveDot"><i></i><span id="liveLabel">IDLE</span></div>
+    </div>
+    <div id="status"><b>Idle signal.</b> Tap <b>🎙 START TALKING</b>, allow the mic, and talk — the eyes widen and glow gently, with a small head bob. Or hit <b>▶ Test reaction</b> first.</div>
+    <div class="talk-dock">
+      <div class="meter-head"><span id="meterState">MIC OFF — TAP START TALKING</span><span id="meterPct">0%</span></div>
+      <div class="meter-track" aria-hidden="true"><div id="meterFill"></div></div>
+      <div class="talk-btns">
+        <button type="button" class="talk-main" id="talkBtn">🎙 START TALKING</button>
+        <button type="button" class="talk-sub" id="testBtn" aria-pressed="false">▶ Test reaction</button>
+        <button type="button" class="talk-sub" id="holdBtn" aria-pressed="false">Hold to talk</button>
+      </div>
+    </div>
+    <p class="bt-note"><b>Mic silent or meter flat?</b> Disconnect any Bluetooth speaker or headphones — your phone may be routing the microphone to it instead of picking up your voice. Then tap START TALKING again.</p>
+  </div>
+
+  <!-- ================= CONTROLS ================= -->
+  <div class="controls">
+    <h1>AVATAR CONTROL</h1>
+    <p class="sub">Your silhouette, coded — the black bust, swept hair and two white dot eyes, rebuilt to move. Tap <b>🎙 START TALKING</b> and talk: the eyes widen a little and glow softly, with a small head bob. It also mirrors your head when the camera is on.</p>
+
+    <section aria-labelledby="h-mode">
+      <h2 id="h-mode">01 · RESPONSE MODE</h2>
+      <div class="seg" id="modeSeg" role="group" aria-label="Response mode">
+        <button type="button" data-mode="idle" aria-pressed="true">Idle</button>
+        <button type="button" data-mode="mic" aria-pressed="false">🎙 Voice</button>
+        <button type="button" data-mode="camera" aria-pressed="false">👁 Face track</button>
+      </div>
+      <p class="hint" id="modeHint"><b>Idle:</b> alive on its own — breathing, blinking, looking around. Pointer movement pulls its gaze.</p>
+      <div class="slider" id="sensWrap" style="margin-top:14px">
+        <label for="sensitivity">Voice sensitivity (quiet voice → higher) <output id="sensOut">1.0×</output></label>
+        <input type="range" id="sensitivity" min="0.4" max="2.5" step="0.1" value="1.0">
+      </div>
+      <div class="mic-panel" id="micPanel">
+        <div id="micState" data-state="off"><b>Mic: off.</b> Tap <b>🎙 START TALKING</b> above and allow the microphone. Mic silent? Disconnect any Bluetooth speaker/headphones first — the phone may route the mic to it. No mic handy? Tap <b>▶ Test reaction</b>.</div>
+        <ol id="micSteps" hidden>
+          <li><b>Inside Muse or another app?</b> Tap <b>⋮</b> (top right) → <b>Open in Chrome</b>. In-app browsers often block the mic completely — this is the #1 cause.</li>
+          <li>In Chrome, tap <b>🎙 START TALKING</b> → <b>Allow</b> when the browser asks.</li>
+          <li>Still blocked? Tap the <b>tune / lock icon</b> left of Chrome's address bar → <b>Permissions → Microphone → Allow</b>, then reload this page.</li>
+          <li>Chrome <b>⋮ → Settings → Site settings → Microphone</b> — make sure it is not set to blocked.</li>
+          <li>Android <b>Settings → Apps → Chrome → Permissions → Microphone → Allow</b>. Close calls or recorders that are using the mic.</li>
+          <li><b>Connected to a Bluetooth speaker or headphones?</b> Disconnect it — your phone may be sending the microphone there, so it hears nothing. This alone can make the mic look broken.</li>
+          <li>Tap <b>🎙 START TALKING</b> again and say something — the meter should move and the eyes widen gently.</li>
+        </ol>
+      </div>
+      <label class="check" id="camCheckWrap" hidden>
+        <input type="checkbox" id="showCam" checked> Show my camera preview (only you see it)
+      </label>
+      <video id="camPreview" playsinline muted aria-hidden="true"></video>
+    </section>
+
+    <section aria-labelledby="h-expr">
+      <h2 id="h-expr">02 · EXPRESSION</h2>
+      <div class="expr" id="exprGrid" role="group" aria-label="Expression">
+        <button type="button" data-expr="neutral" aria-pressed="true"><span class="face">●&nbsp;&nbsp;●</span>Neutral<kbd>key 1</kbd></button>
+        <button type="button" data-expr="intense" aria-pressed="false"><span class="face">▬&nbsp;&nbsp;▬</span>Intense<kbd>key 2</kbd></button>
+        <button type="button" data-expr="laugh" aria-pressed="false"><span class="face">⌒&nbsp;&nbsp;⌒</span>Laugh<kbd>key 3</kbd></button>
+        <button type="button" data-expr="surprised" aria-pressed="false"><span class="face">⬤&nbsp;⬤</span>Surprised<kbd>key 4</kbd></button>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-look">
+      <h2 id="h-look">03 · LOOK &amp; MOTION</h2>
+      <div class="slider">
+        <label for="avatarSize">Avatar size <output id="sizeOut">100%</output></label>
+        <input type="range" id="avatarSize" min="65" max="135" step="5" value="100">
+      </div>
+      <div class="slider">
+        <label for="motion">Motion intensity <output id="motionOut">100%</output></label>
+        <input type="range" id="motion" min="0" max="200" step="5" value="100">
+      </div>
+      <div class="slider">
+        <label for="blinkRate">Blink rate <output id="blinkOut">normal</output></label>
+        <input type="range" id="blinkRate" min="0" max="100" step="5" value="50">
+      </div>
+      <div class="seg" role="group" aria-label="Glow colour" style="margin-top:6px">
+        <button type="button" data-glow="white" aria-pressed="true">○ Soft eye glow</button>
+        <button type="button" data-glow="green" aria-pressed="false">● Signal green</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-own">
+      <h2 id="h-own">04 · YOUR OWN AVATAR</h2>
+      <p class="hint" style="margin:0 0 12px">The coded silhouette above is already your avatar. Upload a different image only if you want to swap it — it gets the same motion and voice glow. The file never leaves this device.</p>
+      <div class="row">
+        <button type="button" class="btn" id="uploadBtn">Upload my avatar</button>
+        <button type="button" class="btn danger" id="removeBtn" hidden>Remove</button>
+      </div>
+      <input type="file" id="fileInput" accept="image/*" aria-hidden="true" tabindex="-1">
+      <label class="check" id="blinkOverlayWrap" hidden>
+        <input type="checkbox" id="blinkOverlay" checked> Blink shutters over the eyes (approx. position)
+      </label>
+    </section>
+
+    <section aria-labelledby="h-stream">
+      <h2 id="h-stream">05 · STREAM OVERLAY</h2>
+      <div class="seg" role="group" aria-label="Overlay background" style="margin-bottom:12px">
+        <button type="button" data-bg="white" aria-pressed="true">White · original</button>
+        <button type="button" data-bg="black" aria-pressed="false">Black · inverted</button>
+        <button type="button" data-bg="checker" aria-pressed="false">Transparent</button>
+        <button type="button" data-bg="green" aria-pressed="false">Green screen</button>
+      </div>
+      <button type="button" class="btn primary" id="overlayBtn">ENTER OVERLAY MODE</button>
+      <p class="hint">Avatar only, fullscreen, controls hidden. Press <b>Esc</b> or tap EXIT to come back. Turn Voice or Face track on first so it reacts while you stream.</p>
+      <div style="height:12px"></div>
+      <details>
+        <summary>Use it in OBS / TikTok Live Studio</summary>
+        <ol>
+          <li>Open this page in your streaming PC browser and copy its link from the address bar.</li>
+          <li>In OBS: <b>Sources → + → Browser</b>, paste the link, set width <code>800</code>, height <code>800</code>.</li>
+          <li>Click the source, choose <b>Interact</b>, turn on Voice or Face track, then Enter Overlay Mode.</li>
+          <li>For a cut-out avatar: pick <b>Green screen</b> here (black silhouette on green), then in OBS add filter <b>Chroma Key</b> (green). <b>White</b> is your original look; <b>Black</b> inverts the silhouette to white for dark scenes.</li>
+          <li><b>Transparent</b> (checkerboard) is a preview of how a cut-out will sit — use green or black+Screen for the real key.</li>
+          <li>Allow camera/mic when the browser asks inside OBS. Everything is processed on that machine.</li>
+        </ol>
+        <div class="row" style="margin-bottom:14px">
+          <button type="button" class="btn" id="copyObsBtn">Copy OBS instructions</button>
+        </div>
+      </details>
+    </section>
+
+    <p class="privacy"><b>Private by design.</b> Camera and microphone are processed locally in this page — no video, audio or image is uploaded anywhere. Face tracking loads its model from a public CDN, but your face never leaves the device. Deny permission anytime and the avatar falls back to idle.</p>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+"use strict";
+var stage = document.getElementById('stage');
+var canvas = document.getElementById('avatar');
+var ctx = canvas.getContext('2d');
+var statusEl = document.getElementById('status');
+var liveDot = document.getElementById('liveDot');
+var liveLabel = document.getElementById('liveLabel');
+var meterFill = document.getElementById('meterFill');
+var meterPct = document.getElementById('meterPct');
+var meterState = document.getElementById('meterState');
+var toastEl = document.getElementById('toast');
+var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------------- state ---------------- */
+var S = {
+  mode:'idle', expr:'neutral', glow:'white', bg:'white',
+  scale:1, motion: reduced ? 0.35 : 1, blinkRate:0.5, sensitivity:1.0,
+  // animated values (smoothed)
+  yaw:0, pitch:0, roll:0, lookX:0, lookY:0, blink:0, mouth:0, voice:0,
+  // targets
+  tYaw:0, tPitch:0, tRoll:0, tLookX:0, tLookY:0, tMouth:0,
+  glitch:0, pointerUntil:0, uploaded:null, blinkOverlay:true,
+  demo:false, holdGate:false, holding:false, syllable:0, syllableDir:1,
+  rings:[], prevVoice:0, lastSyllable:0
+};
+var blinkState = { next: performance.now()+1600, phase:-1 };
+var lookState = { next: performance.now()+900, x:0, y:0 };
+var toastTimer = 0;
+function toast(msg){
+  toastEl.textContent = msg; toastEl.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(function(){toastEl.classList.remove('show');}, 2600);
+}
+function setStatus(html){ statusEl.innerHTML = html; }
+function setLive(on,label){ liveDot.classList.toggle('on',!!on); liveLabel.textContent = label; }
+var lastMeterPct = -1, lastMeterText = '';
+function updateMeterUI(){
+  var pct = Math.round(clamp(S.voice,0,1)*100);
+  meterFill.style.width = pct+'%';
+  if(pct !== lastMeterPct){ meterPct.textContent = pct+'%'; lastMeterPct = pct; }
+  var txt;
+  if(S.demo) txt = 'DEMO VOICE — FAKE INPUT';
+  else if(S.mode==='mic' && S.holdGate && !S.holding) txt = 'HOLD THE BUTTON TO TALK';
+  else if(audio.analyser) txt = S.voice > 0.07 ? 'HEARING YOU ●' : 'MIC LIVE — SAY SOMETHING';
+  else if(S.mode==='mic') txt = 'WAITING FOR PERMISSION…';
+  else txt = 'MIC OFF — TAP START TALKING';
+  if(txt !== lastMeterText){ meterState.textContent = txt; lastMeterText = txt; }
+}
+
+/* ---------------- offscreen silhouette ---------------- */
+var FACE = 512;
+var faceCanvas = document.createElement('canvas'); faceCanvas.width = FACE; faceCanvas.height = FACE;
+var fx = faceCanvas.getContext('2d');
+
+
+
+/* BRIHT silhouette — traced from the user's own avatar image (400x400 space):
+   black bust, swept cartoon hair, round head, two plain white dot eyes,
+   no nose, no mouth. Head and body are separate paths so the head can
+   tilt/sway over a breathing torso. */
+var HEAD_PTS = [
+  [180,248],[182,220],[155,212],[137,194],[128,170],[128,145],[131,125],
+  [113,115],[106,108],[106,103],[113,95],[125,88],[117,74],[119,67],
+  [139,61],[187,60],[187,54],[191,50],[208,53],[229,65],[234,61],[242,64],
+  [253,76],[260,96],[266,97],[271,104],[272,114],[267,125],[273,139],
+  [270,152],[259,170],[246,184],[241,194],[225,210],[226,248]
+];
+var BODY_PTS = [
+  [182,218],[172,230],[151,241],[136,252],[127,261],[121,272],[116,320],
+  [115,385],[115,402],[140,402],[257,402],[282,402],[282,385],[282,336],
+  [275,271],[269,256],[261,247],[225,227],[225,218]
+];
+/* eye centres/radii measured from the original — slightly asymmetric, kept */
+var EYES = [ {x:149,y:138,r:9.5}, {x:214,y:144,r:9} ];
+var NECK = {x:203,y:228};
+
+function smoothPath(c, pts){
+  var n = pts.length;
+  c.beginPath();
+  var mx = (pts[0][0]+pts[n-1][0])/2, my = (pts[0][1]+pts[n-1][1])/2;
+  c.moveTo(mx,my);
+  for(var i=0;i<n;i++){
+    var pt = pts[i], nx = pts[(i+1)%n];
+    c.quadraticCurveTo(pt[0],pt[1],(pt[0]+nx[0])/2,(pt[1]+nx[1])/2);
+  }
+  c.closePath();
+}
+function silhouetteColors(){
+  if(S.bg==='black') return { fill:'#ffffff', eye:'#000000' }; /* inverted */
+  return { fill:'#000000', eye:'#ffffff' };                      /* original */
+}
+function haloRGB(){
+  if(S.bg==='green') return '0,0,0';
+  if(S.glow==='green') return '22,180,90';
+  return S.bg==='black' ? '255,255,255' : '0,0,0';
+}
+
+function drawSilhouette(t){
+  var c = fx, K = FACE/400;
+  c.clearRect(0,0,FACE,FACE);
+  var col = silhouetteColors();
+  var mo = S.motion;
+  var m = clamp(S.mouth,0,1);                 /* voice amount 0..1 */
+  var breath = Math.sin(t*0.0016);
+  var laughBob = S.expr==='laugh' ? Math.abs(Math.sin(t*0.012))*3 : 0;
+  /* gentle voice motion: a small lift and nod, nothing more */
+  var voiceBob = -m*4 - S.syllable*2.5;
+
+  c.save();
+  c.scale(K,K);
+
+  /* ---- torso: breathing + voice bounce, shoulders swell ---- */
+  c.save();
+  c.translate(198,402 - m*2);
+  c.scale(1+breath*0.007*mo+m*0.012, 1+breath*0.011*mo+m*0.01);
+  c.translate(-198,-402);
+  c.fillStyle = col.fill;
+  smoothPath(c, BODY_PTS);
+  c.fill();
+  c.restore();
+
+  /* ---- head + hair: tilt / sway / syllable nod / voice swell ---- */
+  c.save();
+  var headX = S.yaw*9*mo + S.syllable*1.2*S.syllableDir;
+  var headY = S.pitch*6*mo + breath*1.6*mo - laughBob + voiceBob;
+  var tilt = (S.roll + S.yaw*0.10)*mo + Math.sin(t*0.00045)*0.014*mo
+           + S.syllable*0.02*S.syllableDir;
+  c.translate(NECK.x+headX, NECK.y+headY);
+  c.rotate(tilt);
+  var headScale = 1 + m*0.02;
+  c.scale(headScale, headScale);
+  c.translate(-NECK.x,-NECK.y);
+  c.fillStyle = col.fill;
+  smoothPath(c, HEAD_PTS);
+  c.fill();
+
+  /* ---- dot eyes: widen gently, max ~1.4x, stay white, soft halo ---- */
+  var widen = Math.min(1.45, 1 + m*0.4 + (S.expr==='surprised' ? 0.18 : 0));
+  var lookX = S.lookX*6.5, lookY = S.lookY*4.5;
+  var eyeCol = col.eye;
+  for(var i=0;i<EYES.length;i++){
+    var e = EYES[i];
+    var ex = e.x + lookX, ey = e.y + lookY;
+    var r = e.r * widen;
+    var halo = Math.min(1, m*0.8 + (S.expr==='surprised' ? 0.25 : 0) + (S.expr==='intense' ? 0.15 : 0));
+    if(halo > 0.03 && S.blink < 0.7){
+      var hr = r*(2.1+m*0.7);
+      var hg = c.createRadialGradient(ex,ey,r*0.3,ex,ey,hr);
+      hg.addColorStop(0,'rgba('+haloRGB()+','+(0.32*halo)+')');
+      hg.addColorStop(0.55,'rgba('+haloRGB()+','+(0.14*halo)+')');
+      hg.addColorStop(1,'rgba('+haloRGB()+',0)');
+      c.fillStyle = hg;
+      c.beginPath(); c.arc(ex,ey,hr,0,Math.PI*2); c.fill();
+    }
+    if(S.expr==='laugh' && S.blink < 0.6){
+      c.strokeStyle = eyeCol; c.lineWidth = 5.5*widen; c.lineCap = 'round';
+      c.beginPath(); c.arc(ex,ey+3,r*1.05,Math.PI*1.1,Math.PI*1.9); c.stroke();
+      continue;
+    }
+    var openY = Math.max(0.05, 1 - S.blink*0.95);
+    if(S.expr==='intense') openY *= 0.42;
+    c.save();
+    c.translate(ex,ey);
+    if(S.expr==='intense') c.rotate(i===0 ? 0.38 : -0.38);
+    c.fillStyle = eyeCol;
+    c.beginPath();
+    c.ellipse(0,0,r,Math.max(0.7,r*openY),0,0,Math.PI*2);
+    c.fill();
+    c.restore();
+  }
+  c.restore(); /* head */
+  c.restore(); /* scale */
+}
+
+function drawUploadedFace(){
+  var c = fx, img = S.uploaded;
+  c.clearRect(0,0,FACE,FACE);
+  var scale = Math.max(FACE/img.naturalWidth, FACE/img.naturalHeight);
+  var w = img.naturalWidth*scale, h = img.naturalHeight*scale;
+  c.drawImage(img,(FACE-w)/2,(FACE-h)/2,w,h);
+  /* voice halo over the eyes (approx. position, matches the silhouette) */
+  var m = Math.min(1,S.mouth);
+  var eyePx = [[191,177],[274,184]];
+  if(m > 0.03){
+    eyePx.forEach(function(e){
+      var g = c.createRadialGradient(e[0],e[1],2,e[0],e[1],24+m*30);
+      g.addColorStop(0,'rgba('+haloRGB()+','+(0.3*m)+')');
+      g.addColorStop(1,'rgba('+haloRGB()+',0)');
+      c.fillStyle = g; c.beginPath(); c.arc(e[0],e[1],24+m*30,0,Math.PI*2); c.fill();
+    });
+  }
+  /* optional blink shutters over the eyes */
+  if(S.blinkOverlay && S.blink > 0.05){
+    c.fillStyle = 'rgba(0,0,0,'+(0.95*S.blink)+')';
+    eyePx.forEach(function(e){
+      c.beginPath(); c.ellipse(e[0],e[1],17,15*S.blink+1,0,0,Math.PI*2); c.fill();
+    });
+  }
+}
+
+/* ---------------- render loop ---------------- */
+var W=0,H=0,DPR=1;
+function resize(){
+  var r = stage.getBoundingClientRect();
+  DPR = Math.min(2, window.devicePixelRatio||1);
+  W = Math.max(50, Math.round(r.width)); H = Math.max(50, Math.round(r.height));
+  canvas.width = W*DPR; canvas.height = H*DPR;
+}
+window.addEventListener('resize', resize);
+
+function lerp(a,b,k){ return a+(b-a)*k; }
+function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+
+var lastT = performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  var dt = Math.min(50, now-lastT); lastT = now;
+  var t = now;
+  var mo = S.motion;
+
+  /* idle behaviour */
+  if(S.mode==='idle' || !tracking.active){
+    if(now > lookState.next && now > S.pointerUntil){
+      lookState.x = (Math.random()*2-1)*0.9;
+      lookState.y = (Math.random()*2-1)*0.55;
+      lookState.next = now + 1100 + Math.random()*2200;
+    }
+    if(now > S.pointerUntil){
+      S.tLookX = lookState.x; S.tLookY = lookState.y;
+      S.tYaw = lookState.x*0.35*mo; S.tPitch = lookState.y*0.3*mo;
+      S.tRoll = Math.sin(t*0.00045)*0.035*mo;
+    }
+  }
+  /* blink scheduling (idle/mic; camera drives blink directly) */
+  if(S.mode!=='camera' || !tracking.active){
+    if(blinkState.phase < 0 && now >= blinkState.next) blinkState.phase = 0;
+    if(blinkState.phase >= 0){
+      blinkState.phase += dt/150;
+      var p = blinkState.phase;
+      S.blink = p < 0.5 ? p*2 : Math.max(0, 2-p*2);
+      if(p >= 1){
+        blinkState.phase = -1; S.blink = 0;
+        var base = 3400 - S.blinkRate*2600; /* 3400ms .. 800ms */
+        blinkState.next = now + base*(0.55+Math.random()*0.9);
+        if(Math.random() < 0.14) blinkState.next = now + 260; /* double blink */
+      }
+    }
+  }
+
+  /* voice -> mouth */
+  updateVoice(t);
+  var mouthTarget = S.tMouth;
+  if(S.demo || S.mode==='mic' || (S.mode==='camera' && audio.analyser)) mouthTarget = Math.max(mouthTarget, S.voice);
+  if(S.expr==='laugh') mouthTarget = Math.max(mouthTarget, 0.3+Math.abs(Math.sin(t*0.012))*0.25);
+  if(S.expr==='surprised') mouthTarget = Math.max(mouthTarget, 0.25);
+  S.mouth = lerp(S.mouth, clamp(mouthTarget,0,1), mouthTarget > S.mouth ? 0.45 : 0.18);
+  updateMeterUI();
+
+  /* smooth head */
+  var k = 1 - Math.pow(0.0018, dt/1000); /* framerate-independent-ish */
+  S.yaw = lerp(S.yaw, S.tYaw, Math.min(1,k*1.6));
+  S.pitch = lerp(S.pitch, S.tPitch, Math.min(1,k*1.6));
+  S.roll = lerp(S.roll, S.tRoll, Math.min(1,k*1.6));
+  S.lookX = lerp(S.lookX, clamp(S.tLookX,-1,1), Math.min(1,k*2.2));
+  S.lookY = lerp(S.lookY, clamp(S.tLookY,-1,1), Math.min(1,k*2.2));
+  if(S.glitch > 0) S.glitch = Math.max(0, S.glitch - dt/260);
+  if(S.syllable > 0) S.syllable = Math.max(0, S.syllable - dt/230);
+
+  /* draw face source */
+  if(S.uploaded) drawUploadedFace(); else drawSilhouette(t);
+
+  /* ---- silhouette render: crisp coded shape, no dot-matrix ---- */
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.clearRect(0,0,W,H);
+  var overlay = document.body.classList.contains('overlay');
+  /* avatar sits inside its stage with clear room on every side */
+  var sizeBase = (overlay ? Math.min(W*0.96, H*0.96) : Math.min(W*0.9, H*0.9)) * S.scale;
+  var size = sizeBase;
+  var bob = Math.sin(t*0.0016+0.6)*3*mo;
+  var cxp = W/2 + S.yaw*size*0.03*mo;
+  var cyp = H/2 + bob + S.pitch*size*0.02*mo;
+
+  ctx.save();
+  ctx.translate(cxp,cyp);
+  ctx.rotate(S.roll*0.35*mo);
+  ctx.scale(1, 1);
+  if(S.glitch > 0.02){
+    /* signal tear: horizontal slices jump sideways */
+    var slices = 14, sh = size/slices;
+    for(var i=0;i<slices;i++){
+      var off = (Math.random()<0.45) ? (Math.random()*2-1)*22*S.glitch : 0;
+      ctx.drawImage(faceCanvas, 0, FACE*i/slices, FACE, FACE/slices,
+                    -size/2+off, -size/2+i*sh, size, sh+1);
+    }
+  }else{
+    ctx.drawImage(faceCanvas,-size/2,-size/2,size,size);
+  }
+  ctx.restore();
+
+  /* scanline shimmer (dark backgrounds only) */
+  if(!reduced && (S.bg==='black' || S.bg==='checker')){
+    ctx.fillStyle = 'rgba(255,255,255,0.016)';
+    var sy2 = ((t*0.03) % (H+80)) - 40;
+    ctx.fillRect(0,sy2,W,26);
+  }
+}
+
+/* ---------------- pointer response ---------------- */
+function pointerMove(e){
+  var r = stage.getBoundingClientRect();
+  var nx = ((e.clientX-r.left)/r.width)*2-1;
+  var ny = ((e.clientY-r.top)/r.height)*2-1;
+  if(S.mode==='camera' && tracking.active) return;
+  S.tLookX = clamp(nx*1.3,-1,1); S.tLookY = clamp(ny*1.1,-1,1);
+  S.tYaw = clamp(nx,-1,1)*0.55*S.motion;
+  S.tPitch = clamp(ny,-1,1)*0.4*S.motion;
+  S.tRoll = clamp(nx,-1,1)*0.05*S.motion;
+  S.pointerUntil = performance.now()+2400;
+}
+stage.addEventListener('pointermove', pointerMove);
+stage.addEventListener('pointerdown', function(e){
+  pointerMove(e);
+  S.glitch = 1;
+  blinkState.phase = 0;
+  if(navigator.vibrate) navigator.vibrate(12);
+});
+
+/* ---------------- audio (mic) ---------------- */
+var audio = { stream:null, ctx:null, analyser:null, data:null, freq:null, floor:0.008, peak:0.06 };
+var demoState = { next:0, amp:0, level:0 };
+function resumeAudio(){ if(audio.ctx && audio.ctx.state==='suspended') audio.ctx.resume(); }
+function startAnalyser(stream){
+  var AC = window.AudioContext || window.webkitAudioContext;
+  if(!AC) return false;
+  if(!audio.ctx) audio.ctx = new AC();
+  resumeAudio();
+  var src = audio.ctx.createMediaStreamSource(stream);
+  audio.analyser = audio.ctx.createAnalyser();
+  audio.analyser.fftSize = 1024;
+  audio.analyser.smoothingTimeConstant = 0.22;   /* low = snappy, syllable-fast */
+  audio.data = new Uint8Array(audio.analyser.fftSize);
+  audio.freq = new Uint8Array(audio.analyser.frequencyBinCount);
+  audio.floor = 0.008; audio.peak = 0.06;        /* reset auto-gain */
+  src.connect(audio.analyser);
+  return true;
+}
+function triggerSyllable(now, amp){
+  S.syllable = Math.min(1, amp); S.syllableDir *= -1; S.lastSyllable = now;
+}
+function detectSyllable(now){
+  var rising = S.voice > 0.3 && S.prevVoice <= 0.3;
+  var sustained = S.voice > 0.55 && now-S.lastSyllable > 300;
+  if((rising || sustained) && now-S.lastSyllable > 110) triggerSyllable(now, S.voice);
+  S.prevVoice = S.voice;
+}
+function updateVoice(now){
+  /* --- demo voice: fake speech envelope, no mic needed --- */
+  if(S.demo){
+    if(now >= demoState.next){
+      if(Math.random() < 0.16){                    /* breath pause between phrases */
+        demoState.amp = 0; demoState.next = now + 380 + Math.random()*340;
+      }else{
+        demoState.amp = (0.45 + Math.random()*0.4) * clamp(S.sensitivity, 0.5, 1.3);
+        demoState.next = now + 130 + Math.random()*210;
+        triggerSyllable(now, clamp(demoState.amp,0,1));
+      }
+    }
+    demoState.level = lerp(demoState.level, clamp(demoState.amp,0,1),
+                           demoState.amp > demoState.level ? 0.5 : 0.2);
+    demoState.amp *= 0.94;
+    S.voice = clamp(demoState.level,0,1);
+    S.prevVoice = S.voice;
+    return;
+  }
+  if(!audio.analyser){ S.voice = lerp(S.voice,0,0.25); S.prevVoice = S.voice; return; }
+  audio.analyser.getByteTimeDomainData(audio.data);
+  if(audio.freq) audio.analyser.getByteFrequencyData(audio.freq);
+  var sum=0;
+  for(var i=0;i<audio.data.length;i++){ var v=(audio.data[i]-128)/128; sum+=v*v; }
+  var rms = Math.sqrt(sum/audio.data.length);
+  /* auto-gain / normalisation: learn the room's noise floor + recent peak,
+     so a quiet phone mic still drives a full-strength reaction */
+  if(rms < 0.02) audio.floor = lerp(audio.floor, rms, 0.04);
+  audio.floor = clamp(audio.floor, 0.002, 0.03);
+  audio.peak = Math.max(rms, audio.peak*0.996, 0.045);
+  var gate = audio.floor*2.2 + 0.004;
+  var norm = clamp((rms-gate)/Math.max(0.025, audio.peak-gate), 0, 1);
+  var raw  = clamp((rms-0.006)*6*S.sensitivity, 0, 1);
+  var level = Math.max(norm*0.8*clamp(S.sensitivity,0.6,1.4), raw);
+  if(rms < gate) level *= 0.25;                    /* stay calm in silence */
+  if(S.holdGate && !S.holding) level = 0;          /* hold-to-talk released = muted */
+  S.voice = lerp(S.voice, level, level > S.voice ? 0.5 : 0.2);
+  detectSyllable(now);
+}
+function stopStream(stream){ if(stream) stream.getTracks().forEach(function(tr){tr.stop();}); }
+
+/* ---------------- camera face tracking ---------------- */
+var tracking = { active:false, stream:null, faceMesh:null, raf:0, busy:false, lastSeen:0 };
+var camVideo = document.getElementById('camPreview');
+var showCam = document.getElementById('showCam');
+showCam.addEventListener('change', function(){
+  camVideo.classList.toggle('show', showCam.checked && tracking.active);
+});
+
+function loadScript(src){
+  return new Promise(function(resolve,reject){
+    var s=document.createElement('script'); s.src=src; s.onload=resolve;
+    s.onerror=function(){reject(new Error('load failed'));};
+    document.head.appendChild(s);
+  });
+}
+function dist(a,b){ var dx=a.x-b.x, dy=a.y-b.y; return Math.sqrt(dx*dx+dy*dy); }
+function onFaceResults(res){
+  var lm = res.multiFaceLandmarks && res.multiFaceLandmarks[0];
+  if(!lm){
+    if(performance.now()-tracking.lastSeen > 1600 && tracking.active){
+      setStatus('<b>Face lost.</b> Step into frame, face the light — the avatar is holding its last pose, then idles.');
+      S.tYaw*=0.98; S.tPitch*=0.98; S.tMouth=0;
+    }
+    return;
+  }
+  tracking.lastSeen = performance.now();
+  var eyeL = {x:(lm[33].x+lm[133].x)/2, y:(lm[33].y+lm[133].y)/2};
+  var eyeR = {x:(lm[362].x+lm[263].x)/2, y:(lm[362].y+lm[263].y)/2};
+  var midEye = {x:(eyeL.x+eyeR.x)/2, y:(eyeL.y+eyeR.y)/2};
+  var eyeDist = Math.max(0.001, dist(eyeL,eyeR));
+  var nose = lm[1];
+  var mouthC = {x:(lm[61].x+lm[291].x)/2, y:(lm[61].y+lm[291].y)/2};
+
+  var yaw = clamp((nose.x-midEye.x)/eyeDist*1.9, -1, 1);
+  var pitchRaw = (nose.y-midEye.y)/Math.max(0.001,(mouthC.y-midEye.y)); /* ~0.55 neutral */
+  var pitch = clamp((pitchRaw-0.55)*2.4, -1, 1);
+  var leftEye = eyeL.x < eyeR.x ? eyeL : eyeR;
+  var rightEye = eyeL.x < eyeR.x ? eyeR : eyeL;
+  var roll = clamp(Math.atan2(rightEye.y-leftEye.y, rightEye.x-leftEye.x), -0.6, 0.6);
+
+  S.tYaw = yaw; S.tPitch = pitch; S.tRoll = roll;
+  S.tLookX = clamp(yaw*1.4,-1,1); S.tLookY = clamp(pitch*1.1,-1,1);
+
+  /* blink via eye aspect ratio */
+  var earL = dist(lm[159],lm[145])/Math.max(0.001,dist(lm[33],lm[133]));
+  var earR = dist(lm[386],lm[374])/Math.max(0.001,dist(lm[362],lm[263]));
+  var ear = (earL+earR)/2;
+  var blinkTarget = clamp((0.24-ear)/0.13, 0, 1);
+  S.blink = lerp(S.blink, blinkTarget, 0.7);
+
+  /* mouth open */
+  var mouthRatio = dist(lm[13],lm[14])/Math.max(0.001,dist(lm[61],lm[291]));
+  S.tMouth = clamp((mouthRatio-0.04)*3.4, 0, 1);
+}
+async function startCamera(){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+    throw new Error('This browser does not expose a camera here. Open the page in Chrome/Safari directly, or use Voice mode.');
+  var stream;
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({
+      video:{ facingMode:'user', width:{ideal:640}, height:{ideal:480} }, audio:true
+    });
+  }catch(e1){
+    if(e1 && (e1.name==='NotAllowedError' || e1.name==='SecurityError')) throw e1;
+    stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'user' } });
+  }
+  tracking.stream = stream;
+  camVideo.srcObject = stream;
+  await camVideo.play();
+  if(stream.getAudioTracks().length) startAnalyser(stream);
+  camVideo.classList.toggle('show', showCam.checked);
+
+  if(!window.FaceMesh){
+    setStatus('<b>Loading face model…</b> One-time download, your face stays on this device.');
+    await loadScript('https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619/face_mesh.js');
+  }
+  if(!tracking.faceMesh){
+    tracking.faceMesh = new window.FaceMesh({
+      locateFile:function(file){ return 'https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619/'+file; }
+    });
+    tracking.faceMesh.setOptions({ maxNumFaces:1, refineLandmarks:true, minDetectionConfidence:0.5, minTrackingConfidence:0.5 });
+    tracking.faceMesh.onResults(onFaceResults);
+  }
+  tracking.active = true;
+  tracking.lastSeen = performance.now();
+  var loop = async function(){
+    if(!tracking.active) return;
+    if(!tracking.busy && camVideo.readyState >= 2){
+      tracking.busy = true;
+      try{ await tracking.faceMesh.send({ image: camVideo }); }catch(e){}
+      tracking.busy = false;
+    }
+    tracking.raf = requestAnimationFrame(loop);
+  };
+  loop();
+}
+function stopCamera(){
+  tracking.active = false;
+  cancelAnimationFrame(tracking.raf);
+  stopStream(tracking.stream); tracking.stream = null;
+  camVideo.srcObject = null; camVideo.classList.remove('show');
+  S.tMouth = 0;
+}
+
+/* ---------------- modes ---------------- */
+var modeHint = document.getElementById('modeHint');
+var camCheckWrap = document.getElementById('camCheckWrap');
+var talkBtn = document.getElementById('talkBtn');
+var testBtn = document.getElementById('testBtn');
+var holdBtn = document.getElementById('holdBtn');
+var micStateEl = document.getElementById('micState');
+var micSteps = document.getElementById('micSteps');
+var hints = {
+  idle:'<b>Idle:</b> alive on its own — breathing, blinking, looking around. Tap <b>🎙 START TALKING</b> above to make it react to your voice.',
+  mic:'<b>Voice:</b> talk and the eyes widen gently and glow softly, with a small head bob. No mouth — the eyes do the talking.',
+  camera:'<b>Face track:</b> turn, tilt and blink — the silhouette mirrors you, like the streamer. Voice reaction rides along if the mic is allowed.'
+};
+function pressGroup(container, attr, value){
+  container.querySelectorAll('button').forEach(function(b){
+    b.setAttribute('aria-pressed', b.dataset[attr]===value ? 'true' : 'false');
+  });
+}
+function setMicState(state, html){
+  micStateEl.dataset.state = state;
+  micStateEl.innerHTML = html;
+  micSteps.hidden = !(state==='denied' || state==='blocked' || state==='nodevice');
+}
+function syncTalkUI(){
+  var waiting = S.mode==='mic' && micStateEl.dataset.state==='waiting';
+  if(waiting) talkBtn.textContent = '… WAITING FOR PERMISSION';
+  else if(S.mode==='mic' && S.holdGate && !S.holding) talkBtn.textContent = '🎙 GO HANDS-FREE';
+  else if(S.mode==='mic') talkBtn.textContent = '■ MIC LIVE — TAP TO STOP';
+  else talkBtn.textContent = '🎙 START TALKING';
+  talkBtn.classList.toggle('live', S.mode==='mic' && !waiting);
+  testBtn.textContent = S.demo ? '■ Stop test' : '▶ Test reaction';
+  testBtn.setAttribute('aria-pressed', S.demo ? 'true' : 'false');
+  holdBtn.textContent = S.holding ? '● TALKING — RELEASE TO MUTE'
+                      : S.holdGate ? 'Hold to talk (on)' : 'Hold to talk';
+  holdBtn.setAttribute('aria-pressed', (S.holdGate || S.holding) ? 'true' : 'false');
+}
+async function setMode(mode){
+  stopCamera();
+  if(audio.stream){ stopStream(audio.stream); audio.stream=null; }
+  audio.analyser = null; S.voice = 0; S.tMouth = 0; S.demo = false;
+  if(mode !== 'mic'){ S.holdGate = false; S.holding = false; }
+  S.mode = mode;
+  pressGroup(document.getElementById('modeSeg'),'mode',mode);
+  modeHint.innerHTML = hints[mode];
+  camCheckWrap.hidden = (mode!=='camera');
+  syncTalkUI();
+
+  if(mode==='idle'){
+    setLive(false,'IDLE');
+    setMicState('off','<b>Mic: off.</b> Tap <b>🎙 START TALKING</b> above and allow the microphone. Mic silent? Disconnect any Bluetooth speaker/headphones first. No mic handy? Tap <b>▶ Test reaction</b>.');
+    setStatus('<b>Idle signal.</b> Tap <b>🎙 START TALKING</b>, allow the mic, and talk — or hit <b>▶ Test reaction</b> first.');
+    syncTalkUI();
+    return;
+  }
+  if(mode==='mic'){
+    if(!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      micFailed({ name:'BlockedError' }); return;
+    }
+    setMicState('waiting','<b>Mic: waiting for permission…</b> Tap <b>Allow</b> in the browser popup. No popup? The browser has it blocked — fix steps appear below if it fails.');
+    setStatus('<b>Asking for the microphone…</b> Tap Allow, then just talk.');
+    setLive(false,'WAITING…'); syncTalkUI();
+    try{
+      var stream = await navigator.mediaDevices.getUserMedia({
+        audio:{ echoCancellation:true, noiseSuppression:false, autoGainControl:true }
+      });
+      if(S.mode!=='mic'){ stopStream(stream); return; }
+      audio.stream = stream;
+      if(!startAnalyser(stream)) throw { name:'BlockedError' };
+      resumeAudio();
+      S.demo = false;
+      setLive(true,'VOICE LIVE');
+      setMicState('granted','<b>Mic: LIVE ✓</b> Talk now and watch the meter jump.' +
+        (S.holdGate && !S.holding ? ' <b>Hold the Hold-to-talk button</b> while you speak, or tap GO HANDS-FREE.' :
+         ' Quiet voice? Push the sensitivity slider up a little. Tap MIC LIVE to stop.'));
+      setStatus(S.holdGate && !S.holding
+        ? '<b>Mic live.</b> Hold <b>Hold to talk</b> and speak — release to mute.'
+        : '<b>Voice live.</b> Talk normally — eyes widen and glow gently, small head bob. The meter shows your input. Meter flat? Disconnect Bluetooth audio.');
+      toast('Mic live — talk normally');
+      syncTalkUI();
+    }catch(err){ micFailed(err); }
+    return;
+  }
+  if(mode==='camera'){
+    setStatus('<b>Asking for the camera…</b> Allow it, face the light, and move your head.');
+    setMicState('waiting','<b>Camera: waiting for permission…</b> Tap <b>Allow</b> in the browser popup.');
+    syncTalkUI();
+    try{
+      await startCamera();
+      if(S.mode!=='camera'){ stopCamera(); return; }
+      S.demo = false;
+      setLive(true,'FACE TRACK');
+      var hasMic = !!(tracking.stream && tracking.stream.getAudioTracks().length);
+      setMicState(hasMic ? 'granted' : 'off', hasMic
+        ? '<b>Camera + mic: LIVE ✓</b> BRIHT mirrors your head and reacts to your voice.'
+        : '<b>Camera: LIVE ✓</b> (no mic track) — head mirroring only. Use 🎙 START TALKING for voice reaction.');
+      setStatus('<b>Face track live.</b> Turn, tilt, blink, talk — BRIHT mirrors you. Nothing is uploaded.');
+      toast('👁 Face tracking on');
+      syncTalkUI();
+    }catch(err){ cameraFailed(err); }
+  }
+}
+function permissionText(err){
+  if(err && (err.name==='NotAllowedError' || err.name==='SecurityError'))
+    return 'Permission was denied, or this in-app browser blocks the mic before it can even ask.';
+  if(err && err.name==='NotFoundError') return 'No microphone was found on this device.';
+  if(err && err.name==='BlockedError')
+    return 'This browser view does not expose a microphone at all (in-app browsers and non-secure pages do this).';
+  if(err && err.message) return err.message;
+  return 'The microphone could not be started here.';
+}
+function micFailed(err){
+  S.mode='idle'; S.holdGate=false; S.holding=false; S.demo=false;
+  pressGroup(document.getElementById('modeSeg'),'mode','idle');
+  modeHint.innerHTML = hints.mic;
+  camCheckWrap.hidden = true; setLive(false,'IDLE');
+  var denied = err && (err.name==='NotAllowedError' || err.name==='SecurityError');
+  var noDev  = err && err.name==='NotFoundError';
+  setMicState(denied ? 'denied' : noDev ? 'nodevice' : 'blocked',
+    '<b>Mic: '+(denied ? 'BLOCKED ✕' : 'UNAVAILABLE ✕')+'</b> '+permissionText(err)+
+    ' <b>Fix steps below ↓</b> — first try disconnecting any Bluetooth speaker/headphones. Or tap <b>▶ Test reaction</b> to preview with no mic.');
+  setStatus('<b>Mic blocked.</b> Open this page in Chrome and allow the microphone — exact steps in AVATAR CONTROL below. <b>▶ Test reaction</b> works right now, no mic needed.');
+  toast('Mic blocked — see fix steps below');
+  syncTalkUI();
+  document.getElementById('micPanel').scrollIntoView({ behavior:'smooth', block:'nearest' });
+}
+function cameraFailed(err){
+  stopCamera();
+  S.mode='idle'; S.demo=false;
+  pressGroup(document.getElementById('modeSeg'),'mode','idle');
+  modeHint.innerHTML = hints.idle;
+  camCheckWrap.hidden = true; setLive(false,'IDLE');
+  setMicState('off','<b>Camera unavailable.</b> '+permissionText(err)+' Voice still works: tap <b>🎙 START TALKING</b>, or <b>▶ Test reaction</b> for a no-mic preview.');
+  setStatus('<b>Camera unavailable.</b> '+permissionText(err)+' Try Voice instead — avatar is idling meanwhile.');
+  toast('Camera blocked — idle mode');
+  syncTalkUI();
+}
+document.getElementById('modeSeg').addEventListener('click', function(e){
+  var b = e.target.closest('button[data-mode]'); if(!b) return;
+  resumeAudio();
+  if(b.dataset.mode !== S.mode) setMode(b.dataset.mode);
+});
+/* big START TALKING button on the avatar */
+talkBtn.addEventListener('click', function(){
+  resumeAudio();
+  if(S.mode==='mic' && S.holdGate && !S.holding){
+    S.holdGate = false;                       /* switch hold-to-talk to hands-free */
+    setMicState('granted','<b>Mic: LIVE ✓ hands-free.</b> Just talk. Tap MIC LIVE to stop.');
+    setStatus('<b>Hands-free voice live.</b> Talk normally — gentle eye widen, soft glow, small bob.');
+    syncTalkUI();
+  }else if(S.mode==='mic'){
+    setMode('idle');
+  }else{
+    S.holdGate = false; S.holding = false;
+    setMode('mic');
+  }
+});
+/* test reaction: full effect with a fake voice, no mic */
+testBtn.addEventListener('click', function(){
+  resumeAudio();
+  if(S.demo){
+    S.demo = false; S.voice = 0;
+    if(S.mode==='mic'){
+      setMicState('granted','<b>Mic: LIVE ✓</b> Back to your real voice — talk now.');
+      setStatus('<b>Voice live.</b> Talk normally — the meter shows your input.');
+    }else{
+      setMicState('off','<b>Mic: off.</b> Tap <b>🎙 START TALKING</b> above and allow the microphone.');
+      setStatus('<b>Idle signal.</b> Tap <b>🎙 START TALKING</b>, allow the mic, and talk.');
+    }
+  }else{
+    S.demo = true; demoState.next = 0; demoState.amp = 0; demoState.level = 0;
+    S.glitch = Math.max(S.glitch, 0.5);
+    setMicState('demo','<b>Demo voice playing</b> (no microphone). Your real voice reacts exactly like this — tap <b>🎙 START TALKING</b> and allow the mic.');
+    setStatus('<b>Test reaction — fake voice, no mic.</b> Gentle eye widen, soft glow, small head bob. That is the effect.');
+    toast('▶ Test reaction — fake voice');
+  }
+  syncTalkUI();
+});
+/* hold-to-talk fallback: reacts only while held */
+function holdStart(e){
+  if(e) e.preventDefault();
+  resumeAudio();
+  if(S.holding) return;
+  S.holding = true; S.holdGate = true; S.demo = false;
+  if(e && e.pointerId !== undefined && holdBtn.setPointerCapture){
+    try{ holdBtn.setPointerCapture(e.pointerId); }catch(err){}
+  }
+  syncTalkUI();
+  if(S.mode !== 'mic') setMode('mic');
+  else setStatus('<b>Talk now</b> — reacting while you hold. Release to mute.');
+}
+function holdEnd(){
+  if(!S.holding) return;
+  S.holding = false;
+  syncTalkUI();
+  if(S.mode==='mic')
+    setStatus('<b>Released — muted.</b> Hold again to talk, or tap <b>🎙 GO HANDS-FREE</b> to just talk.');
+}
+holdBtn.addEventListener('pointerdown', holdStart);
+holdBtn.addEventListener('pointerup', holdEnd);
+holdBtn.addEventListener('pointercancel', holdEnd);
+holdBtn.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+holdBtn.addEventListener('keydown', function(e){
+  if((e.key===' ' || e.key==='Enter') && !e.repeat) holdStart(e);
+});
+holdBtn.addEventListener('keyup', function(e){
+  if(e.key===' ' || e.key==='Enter'){ e.preventDefault(); holdEnd(); }
+});
+syncTalkUI();
+
+/* ---------------- expressions ---------------- */
+function setExpr(expr){
+  S.expr = expr;
+  pressGroup(document.getElementById('exprGrid'),'expr',expr);
+  if(expr==='intense') S.glitch = Math.max(S.glitch,0.6);
+  if(expr==='surprised'){ blinkState.phase=-1; S.blink=0; }
+}
+document.getElementById('exprGrid').addEventListener('click', function(e){
+  var b = e.target.closest('button[data-expr]'); if(b) setExpr(b.dataset.expr);
+});
+document.addEventListener('keydown', function(e){
+  if(e.target && (e.target.tagName==='INPUT' && e.target.type!=='range')) return;
+  var map = {'1':'neutral','2':'intense','3':'laugh','4':'surprised'};
+  if(map[e.key]) setExpr(map[e.key]);
+  else if(e.key==='o' || e.key==='O') toggleOverlay();
+  else if(e.key==='Escape' && document.body.classList.contains('overlay')) toggleOverlay(false);
+});
+
+/* ---------------- sliders & toggles ---------------- */
+function bindSlider(id, outId, fn){
+  var el = document.getElementById(id), out = document.getElementById(outId);
+  el.addEventListener('input', function(){ fn(parseFloat(el.value), out); });
+  fn(parseFloat(el.value), out);
+}
+bindSlider('avatarSize','sizeOut',function(v,out){ S.scale=v/100; out.textContent=v+'%'; });
+bindSlider('motion','motionOut',function(v,out){ S.motion=(v/100)*(reduced?0.5:1); out.textContent=v+'%'; });
+bindSlider('blinkRate','blinkOut',function(v,out){
+  S.blinkRate=v/100;
+  out.textContent = v<25?'rare':v<60?'normal':v<85?'often':'rapid';
+});
+bindSlider('sensitivity','sensOut',function(v,out){ S.sensitivity=v; out.textContent=v.toFixed(1)+'×'; });
+
+document.querySelectorAll('button[data-glow]').forEach(function(b){
+  b.addEventListener('click', function(){
+    S.glow = b.dataset.glow;
+    document.querySelectorAll('button[data-glow]').forEach(function(x){
+      x.setAttribute('aria-pressed', x===b?'true':'false');
+    });
+  });
+});
+document.querySelectorAll('button[data-bg]').forEach(function(b){
+  b.addEventListener('click', function(){
+    S.bg = b.dataset.bg;
+    stage.className = 'stage' + (S.bg==='white' ? '' : ' bg-'+S.bg);
+    document.querySelectorAll('button[data-bg]').forEach(function(x){
+      x.setAttribute('aria-pressed', x===b?'true':'false');
+    });
+    requestAnimationFrame(resize);
+  });
+});
+
+/* ---------------- upload own avatar ---------------- */
+var fileInput = document.getElementById('fileInput');
+var removeBtn = document.getElementById('removeBtn');
+var blinkOverlayWrap = document.getElementById('blinkOverlayWrap');
+document.getElementById('uploadBtn').addEventListener('click', function(){ fileInput.click(); });
+fileInput.addEventListener('change', function(){
+  var file = fileInput.files && fileInput.files[0];
+  if(!file) return;
+  var url = URL.createObjectURL(file);
+  var img = new Image();
+  img.onload = function(){
+    S.uploaded = img;
+    removeBtn.hidden = false; blinkOverlayWrap.hidden = false;
+    S.glitch = 1;
+    setStatus('<b>Your image is in.</b> Same motion, same voice glow. Remove it to return to the coded silhouette.');
+    toast('Your avatar loaded — local only');
+  };
+  img.onerror = function(){ toast('That image could not be read'); URL.revokeObjectURL(url); };
+  img.src = url;
+  fileInput.value = '';
+});
+removeBtn.addEventListener('click', function(){
+  S.uploaded = null; removeBtn.hidden = true; blinkOverlayWrap.hidden = true;
+  S.glitch = 1;
+  setStatus('<b>Back to your silhouette.</b> Black bust, white dot eyes — as coded.');
+});
+document.getElementById('blinkOverlay').addEventListener('change', function(e){
+  S.blinkOverlay = e.target.checked;
+});
+
+/* ---------------- overlay mode ---------------- */
+function toggleOverlay(force){
+  var on = typeof force==='boolean' ? force : !document.body.classList.contains('overlay');
+  document.body.classList.toggle('overlay', on);
+  requestAnimationFrame(resize);
+  if(on){
+    if(stage.requestFullscreen){ stage.requestFullscreen().catch(function(){}); }
+    toast('Overlay mode — Esc or EXIT to return');
+  }else{
+    if(document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function(){});
+  }
+}
+document.getElementById('overlayBtn').addEventListener('click', function(){ toggleOverlay(true); });
+document.getElementById('exitOverlay').addEventListener('click', function(){ toggleOverlay(false); });
+document.addEventListener('fullscreenchange', function(){
+  if(!document.fullscreenElement && document.body.classList.contains('overlay')){
+    document.body.classList.remove('overlay'); requestAnimationFrame(resize);
+  }
+});
+
+/* ---------------- copy OBS instructions ---------------- */
+document.getElementById('copyObsBtn').addEventListener('click', async function(){
+  var text = [
+    'BRIHT AVATAR — OBS SETUP',
+    '1. Open the BRIHT Avatar page in your streaming PC browser and copy its link from the address bar.',
+    '2. OBS: Sources > + > Browser. Paste the link. Width 800, Height 800.',
+    '3. Click the source > Interact. Turn on Voice or Face track, allow mic/camera, then Enter Overlay Mode.',
+    '4. Cut-out look: choose Green screen on the page (black silhouette on green) + Chroma Key filter in OBS. White is the original look; Black inverts the silhouette to white.',
+    '5. Expressions: keys 1 Neutral, 2 Intense, 3 Laugh, 4 Surprised. O toggles overlay, Esc exits.',
+    'Camera/mic are processed locally on the streaming machine. Nothing is uploaded.'
+  ].join('\n');
+  try{
+    await navigator.clipboard.writeText(text);
+    toast('OBS instructions copied');
+  }catch(e){
+    toast('Copy blocked here — the steps are listed above');
+  }
+});
+
+/* ---------------- go ---------------- */
+resize();
+requestAnimationFrame(function(now){ lastT = now; requestAnimationFrame(frame); });
+setTimeout(resize, 60);
+})();
+</script>
+</body>
+</html>
